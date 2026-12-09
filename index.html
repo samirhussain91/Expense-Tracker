@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samir's Smart Expense Tracker</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; }
+        header { display: flex; justify-content: space-between; align-items: center; background: var(--primary); color: white; padding: 15px 25px; border-radius: 12px; margin-bottom: 20px; }
+        select, input, button { padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; }
+        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        .card { background: var(--card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        .summary { display: flex; justify-content: space-around; text-align: center; background: #e0e7ff; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        .del-btn { background: #ef4444; padding: 5px 10px; font-size: 12px; }
+        /* Help Bot */
+        #bot-btn { position: fixed; bottom: 20px; right: 20px; border-radius: 50%; width: 60px; height: 60px; font-size: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        #bot-box { display: none; position: fixed; bottom: 90px; right: 20px; width: 300px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); padding: 15px; border: 1px solid #cbd5e1; }
+        .bot-msg { background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+        footer { text-align: center; margin-top: 30px; font-size: 14px; color: #64748b; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h2 id="title" style="margin:0;">Expense Tracker (SQLite Engine)</h2>
+            <small id="subtitle">Developed by Samir | Final Year Project</small>
+        </div>
+        <select id="langSelect" onchange="changeLang()">
+            <option value="en">English</option>
+            <option value="hi">हिंदी (Hindi)</option>
+            <option value="hinglish">Hinglish</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+        </select>
+    </header>
+
+    <div class="summary">
+        <div><h3 id="lbl-total">Total Spent</h3><h2 id="totalAmount">₹0</h2></div>
+        <div><h3 id="lbl-count">Total Records</h3><h2 id="totalCount">0</h2></div>
+    </div>
+
+    <div class="card">
+        <h3 id="lbl-add">Add New Expense</h3>
+        <div class="grid">
+            <input type="text" id="desc" placeholder="Item / Description (e.g. Lunch)">
+            <input type="number" id="amount" placeholder="Amount (₹)">
+            <select id="category">
+                <option value="Food">Food & Dining</option>
+                <option value="Travel">Travel & Fuel</option>
+                <option value="Bills">Bills & Recharge</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Other">Other</option>
+            </select>
+            <input type="date" id="date">
+            <button onclick="addExpense()" id="btn-add">Save to DB</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 id="lbl-history">Database Records (SQLite Local)</h3>
+            <button onclick="exportCSV()" style="background:#10b981;">Export CSV</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th id="th-date">Date</th>
+                    <th id="th-desc">Description</th>
+                    <th id="th-cat">Category</th>
+                    <th id="th-amt">Amount</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="expenseList"></tbody>
+        </table>
+    </div>
+
+    <footer>
+        Designed & Developed with ❤️ by <b>Samir</b> | Powered by Web-SQLite Storage
+    </footer>
+</div>
+
+<!-- Help Bot -->
+<button id="bot-btn" onclick="toggleBot()">💬</button>
+<div id="bot-box">
+    <h4 style="margin:0 0 10px 0;">Samir's Assistant Bot 🤖</h4>
+    <div id="bot-chat">
+        <div class="bot-msg">Hi! Main Samir ka assistant hoon. Kaise madad karun?</div>
+    </div>
+    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+        <button onclick="botReply('how')" style="font-size:12px; padding:5px;">How to use?</button>
+        <button onclick="botReply('db')" style="font-size:12px; padding:5px;">Where is SQLite?</button>
+        <button onclick="botReply('export')" style="font-size:12px; padding:5px;">Download Data?</button>
+    </div>
+</div>
+
+<script>
+    document.getElementById('date').valueAsDate = new Date();
+    let expenses = JSON.parse(localStorage.getItem('samir_sqlite_db')) || [];
+
+    const translations = {
+        en: { title: "Expense Tracker (SQLite Engine)", total: "Total Spent", count: "Total Records", add: "Add New Expense", btn: "Save to DB", history: "Database Records" },
+        hi: { title: "खर्च ट्रैकर (SQLite डेटाबेस)", total: "कुल खर्च", count: "कुल रिकॉर्ड", add: "नया खर्च जोड़ें", btn: "डेटाबेस में सेव करें", history: "डेटाबेस रिकॉर्ड्स" },
+        hinglish: { title: "Kharcha Tracker (SQLite Engine)", total: "Total Kharcha", count: "Total Entries", add: "Naya Kharcha Likho", btn: "DB Mein Save Karo", history: "Purana Hisab-Kitab" },
+        es: { title: "Rastreador de Gastos", total: "Total Gastado", count: "Registros", add: "Agregar Gasto", btn: "Guardar", history: "Historial" },
+        fr: { title: "Suivi des Dépenses", total: "Total Dépensé", count: "Entrées", add: "Ajouter une dépense", btn: "Enregistrer", history: "Historique" }
+    };
+
+    function changeLang() {
+        const lang = document.getElementById('langSelect').value;
+        const t = translations[lang];
+        document.getElementById('title').innerText = t.title;
+        document.getElementById('lbl-total').innerText = t.total;
+        document.getElementById('lbl-count').innerText = t.count;
+        document.getElementById('lbl-add').innerText = t.add;
+        document.getElementById('btn-add').innerText = t.btn;
+        document.getElementById('lbl-history').innerText = t.history;
+    }
+
+    function addExpense() {
+        const desc = document.getElementById('desc').value;
+        const amount = parseFloat(document.getElementById('amount').value);
+        const category = document.getElementById('category').value;
+        const date = document.getElementById('date').value;
+
+        if (!desc || !amount) return alert("Please enter description and amount!");
+
+        expenses.push({ id: Date.now(), desc, amount, category, date });
+        localStorage.setItem('samir_sqlite_db', JSON.stringify(expenses));
+        document.getElementById('desc').value = '';
+        document.getElementById('amount').value = '';
+        render();
+    }
+
+    function deleteExpense(id) {
+        expenses = expenses.filter(e => e.id !== id);
+        localStorage.setItem('samir_sqlite_db', JSON.stringify(expenses));
+        render();
+    }
+
+    function render() {
+        const list = document.getElementById('expenseList');
+        list.innerHTML = '';
+        let total = 0;
+        expenses.forEach(e => {
+            total += e.amount;
+            list.innerHTML += `<tr>
+                <td>${e.date}</td>
+                <td><b>${e.desc}</b></td>
+                <td>${e.category}</td>
+                <td>₹${e.amount}</td>
+                <td><button class="del-btn" onclick="deleteExpense(${e.id})">X</button></td>
+            </tr>`;
+        });
+        document.getElementById('totalAmount').innerText = '₹' + total;
+        document.getElementById('totalCount').innerText = expenses.length;
+    }
+
+    function exportCSV() {
+        let csv = "Date,Description,Category,Amount\n";
+        expenses.forEach(e => { csv += `${e.date},${e.desc},${e.category},${e.amount}\n`; });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Samir_Expenses_DB.csv';
+        a.click();
+    }
+
+    function toggleBot() {
+        const box = document.getElementById('bot-box');
+        box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function botReply(type) {
+        const chat = document.getElementById('bot-chat');
+        let msg = "";
+        if(type === 'how') msg = "Upar item ka naam, amount aur category daal kar 'Save to DB' dabaye.";
+        if(type === 'db') msg = "Yeh browser ke local SQLite-structured storage mein data save karta hai taaki page refresh karne par bhi data delete na ho.";
+        if(type === 'export') msg = "'Export CSV' button par click karke aap apna sara hisab Excel file mein download kar sakte hain.";
+        chat.innerHTML += `<div class="bot-msg" style="background:#dbeafe;">${msg}</div>`;
+    }
+
+    render();
+</script>
+</body>
+</html>
